@@ -1,0 +1,63 @@
+# Arivien AI Box: Frigate (video + detection) + Mosquitto + Arivien engine.
+#
+#   Raspberry Pi 5 + AI HAT+:  docker compose -f docker-compose.yml -f compose.hailo.yml up -d
+#   Jetson Orin Nano:          docker compose -f docker-compose.yml -f compose.jetson.yml up -d
+#   Laptop / CPU (PoC):        docker compose up -d
+#   Engine demo, no cameras:   docker compose --profile demo up -d mosquitto arivien simulator
+
+services:
+  mosquitto:
+    image: eclipse-mosquitto:2
+    restart: unless-stopped
+    volumes:
+      - ./config/mosquitto:/mosquitto/config
+      - mosquitto-data:/mosquitto/data
+
+  frigate:
+    image: ghcr.io/blakeblackshear/frigate:${FRIGATE_TAG:-0.18.4}
+    restart: unless-stopped
+    stop_grace_period: 30s
+    shm_size: "256mb"          # ~64MB per 1080p camera; raise for 6-8 cameras
+    privileged: false
+    depends_on: [mosquitto]
+    env_file: .env
+    environment:
+      TZ: ${TZ:-Asia/Kolkata}
+    volumes:
+      - ./config/frigate:/config
+      - frigate-media:/media/frigate
+      - type: tmpfs
+        target: /tmp/cache
+        tmpfs:
+          size: 1000000000
+    ports:
+      - "8971:8971"            # Frigate UI (authenticated): live view, zones, training
+      - "8554:8554"            # RTSP restream
+
+  arivien:
+    build: ./engine
+    image: arivien/engine:${ARIVIEN_VERSION:-0.3.0}
+    restart: unless-stopped
+    depends_on: [mosquitto]
+    env_file: .env
+    environment:
+      TZ: ${TZ:-Asia/Kolkata}
+    volumes:
+      - ./config/arivien.yml:/config/arivien.yml:ro
+      - arivien-data:/data
+    ports:
+      - "8080:8080"            # Arivien dashboard
+
+  # Publishes fake Frigate messages so the engine, tower and alerts can be
+  # demonstrated without cameras.
+  simulator:
+    profiles: [demo]
+    image: arivien/engine:${ARIVIEN_VERSION:-0.3.0}
+    depends_on: [mosquitto, arivien]
+    env_file: .env
+    command: ["arivien-simulate", "--host", "mosquitto", "--loop"]
+
+volumes:
+  mosquitto-data:
+  frigate-media:
+  arivien-data:

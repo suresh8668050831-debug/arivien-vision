@@ -1,0 +1,22 @@
+# Raspberry Pi 5 + Raspberry Pi AI HAT+ (Hailo-8 / Hailo-8L).
+# Host prerequisite: Hailo driver installed (see Frigate's Hailo install docs).
+services:
+  frigate:
+    devices:
+      - /dev/hailo0
+      - /dev/dri:/dev/dri      # Pi 5 has no H.264 hardware decode; kept for future boards
+  arivien:
+    environment:
+      TOWER_DRIVER: gpio
+    devices:
+      # The 40-pin header is /dev/gpiochip0 on current Raspberry Pi OS kernels
+      # (it was /dev/gpiochip4 on early Pi 5 kernels). A device listed here
+      # that does not exist stops the container from starting, so only one is
+      # listed: set ARIVIEN_GPIOCHIP in .env if `gpioinfo` shows another.
+      # The engine finds the header chip (pinctrl-rp1) among the devices it is given.
+      - ${ARIVIEN_GPIOCHIP:-/dev/gpiochip0}
+    group_add:
+      - "${GPIO_GID:-997}"     # `getent group gpio` on the Pi
+      # For the lane relay board added by compose.lanes.yml. It gives access
+      # only to serial devices that are passed in, so it is harmless without it.
+      - "${DIALOUT_GID:-20}"   # `getent group dialout` on the Pi

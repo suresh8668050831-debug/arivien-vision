@@ -1,0 +1,35 @@
+.env
+config/mosquitto/passwd
+config/frigate/*.db
+config/frigate/model_cache/
+config/frigate/.local/
+config/frigate/backup.db
+__pycache__/
+*.egg-info/
+.pytest_cache/
+qa/out/
+qa/probe.py
+engine/build/
+*.egg-info/
+reports/
+
+# Rust build output
+engine/target/
+
+# Local Linux live screen runtime data
+local/vision/.venv/
+local/vision/models/
+local/vision/runner/
+local/vision/memory.db
+local/vision/sightings/
+local/vision/snapshots/
+local/vision/minicpm.log
+
+# Frigate runtime files
+config/frigate/.jwt_secret
+config/frigate/.exports
+config/frigate/.search_stats.json
+config/frigate/.vacuum
+config/frigate/.runtime_state.json.lock
+config/frigate/backup_config.yaml
+config/frigate/go2rtc_homekit.yml
