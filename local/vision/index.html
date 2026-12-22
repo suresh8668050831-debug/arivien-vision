@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Arivien Vision</title>
+<style>
+:root{--bg:#0f1113;--panel:#17191c;--line:#2a2d31;--text:#eceae6;--dim:#9a9c9f;--red:#f0443a;--green:#43c26b;--amber:#f0b23c;--field:#0f1113}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 "Segoe UI",system-ui,sans-serif}
+button,input,select{font:inherit;color:inherit}
+button{background:#23262a;border:1px solid #363a3f;border-radius:7px;padding:7px 13px;cursor:pointer}
+button:hover{background:#2d3136}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+button.main{background:var(--text);color:#141517;border-color:var(--text);font-weight:600}
+button.main:hover{background:#fff}
+[hidden]{display:none!important}
+header{display:flex;align-items:center;gap:18px;padding:14px 22px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.brand{font-weight:600;letter-spacing:.26em}
+.status{color:var(--dim);font-size:14px;flex:1}
+#banner{display:flex;align-items:center;gap:16px;padding:14px 22px;background:var(--red);color:#fff;flex-wrap:wrap}
+#banner strong{font-size:19px}
+#banner span{flex:1}
+#banner button{background:#fff;color:#7d120c;border-color:#fff;font-weight:600}
+#banner.warn{background:var(--amber);color:#241800}
+#banner.warn button{color:#5d4000}
+main{display:grid;grid-template-columns:minmax(0,1fr) 340px;min-height:calc(100vh - 62px)}
+#cams{padding:20px 22px;display:grid;gap:20px;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));align-content:start}
+.cam{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;max-width:1100px}
+.cam.alert{border-color:var(--red);box-shadow:0 0 0 2px var(--red)}
+.view{position:relative;background:#000;aspect-ratio:16/9}
+.view img{width:100%;height:100%;display:block}
+.view svg{position:absolute;inset:0;width:100%;height:100%}
+.view svg polygon{fill:rgba(240,68,58,.10);stroke:var(--red);stroke-width:2;vector-effect:non-scaling-stroke;stroke-dasharray:7 5}
+.off svg polygon{stroke:#8b8e92;fill:none}
+.view.draw{cursor:crosshair}
+.view circle{fill:#fff;stroke:var(--red)}
+.gone{position:absolute;inset:0;display:grid;place-content:center;text-align:center;padding:24px;background:#0b0c0d;color:var(--dim)}
+.gone b{color:var(--text);font-size:17px}
+.bar{display:flex;align-items:center;gap:10px;padding:11px 14px;flex-wrap:wrap}
+.bar h2{font-size:16px;margin:0;font-weight:600}
+.bar .src{color:var(--dim);font-size:13px;flex:1;min-width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sees{padding:0 14px 10px;min-height:32px;color:var(--dim)}
+.sees b{color:var(--text);font-weight:600}
+.sees .in{color:var(--red)}
+.tools{display:flex;gap:8px;flex-wrap:wrap;padding:11px 14px;border-top:1px solid var(--line);align-items:center}
+.tools label{display:flex;gap:7px;align-items:center;margin-right:auto;color:var(--dim)}
+.asker{display:flex;gap:8px;padding:0 14px 10px}.asker input{flex:1;min-width:0;background:var(--field);border:1px solid #363a3f;border-radius:7px;padding:8px 11px}
+.answer{margin:0;padding:0 14px 12px}.answer:empty{display:none}
+.armed{color:var(--red);border-color:#6d2a26}
+aside{border-left:1px solid var(--line);padding:20px}
+aside h2{font-size:16px;margin:0 0 12px;display:flex;justify-content:space-between;align-items:baseline}
+aside a{color:var(--dim);font-size:13px;font-weight:400}
+.ev{display:grid;grid-template-columns:92px 1fr;gap:11px;padding:11px 0;border-top:1px solid var(--line)}
+.ev img,.ev .no{width:92px;height:54px;object-fit:cover;border-radius:5px;background:#0b0c0d;display:block}
+.ev b{display:block;font-weight:600;font-size:14px}
+.ev small{color:var(--dim);font-size:13px}
+.ev.on b{color:var(--red)}
+.empty{color:var(--dim)}
+dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:12px;padding:22px;width:min(460px,94vw)}
+dialog::backdrop{background:rgba(0,0,0,.65)}
+dialog h2{margin:0 0 14px;font-size:19px}
+dialog label{display:block;margin:0 0 12px;color:var(--dim);font-size:14px}
+dialog input,dialog select{display:block;width:100%;margin-top:5px;background:var(--field);border:1px solid #363a3f;border-radius:7px;padding:9px 11px;color:var(--text);font-size:15px}
+dialog .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+dialog .end{display:flex;justify-content:flex-end;gap:9px;margin-top:8px}
+.err{color:#ff8d85;min-height:21px;margin:0}
+#shot{width:min(1000px,94vw);padding:12px}#shot img{width:100%;display:block;border-radius:6px}
+nav{display:flex;gap:4px;padding:0 22px;border-bottom:1px solid var(--line);overflow-x:auto}
+nav button{background:none;border:0;border-bottom:3px solid transparent;border-radius:0;padding:11px 14px;color:var(--dim);white-space:nowrap}
+nav button:hover{background:none;color:var(--text)}
+nav button[aria-selected=true]{color:var(--text);border-color:var(--text);font-weight:600}
+.page{padding:24px 22px;max-width:1240px}
+.page h2{margin:0 0 4px;font-size:20px}
+.page>p{margin:0 0 16px;color:var(--dim);max-width:68ch}
+.ask{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px}
+.ask input,.ask select{background:var(--panel);border:1px solid #363a3f;border-radius:7px;padding:10px 12px;min-width:0}
+.ask input{flex:1 1 240px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:14px}
+.tile{background:var(--panel);border:1px solid var(--line);border-radius:9px;overflow:hidden}
+.tile img{width:100%;height:170px;object-fit:contain;background:#0b0c0d;display:block;cursor:zoom-in}
+.tile div{padding:9px 11px}.tile b{display:block;font-weight:600}.tile small{color:var(--dim);font-size:13px}
+.tile button{margin-top:8px;padding:4px 10px;font-size:13px}
+.drop{border:2px dashed #41454a;border-radius:10px;padding:34px 20px;text-align:center;color:var(--dim);cursor:pointer;margin-bottom:20px;display:block}
+.drop:hover,.drop.over{border-color:var(--text);color:var(--text)}
+.drop b{display:block;color:var(--text);font-size:17px}
+.drop:focus-within{outline:2px solid var(--amber)}
+.sr{position:absolute;width:1px;height:1px;opacity:0}
+.result{display:grid;grid-template-columns:minmax(0,3fr) minmax(220px,2fr);gap:20px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:16px}
+.result img{width:100%;max-height:560px;object-fit:contain;object-position:left top;border-radius:6px}
+.result p{margin:0 0 12px}.result ul{margin:0;padding:0;list-style:none}.result li{padding:7px 0;border-top:1px solid var(--line)}
+.ev p{margin:3px 0 0;font-size:13px;color:var(--text)}
+.msg{min-height:22px;margin:0 0 14px!important;white-space:pre-line}
+@media(max-width:900px){.result{grid-template-columns:1fr}.page{padding:18px 14px}nav{padding:0 8px}main{grid-template-columns:1fr}aside{border-left:0;border-top:1px solid var(--line)}#cams{padding:14px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">ARIVIEN</div>
+  <div class="status" id="status" role="status">Connecting…</div>
+  <button id="sound" aria-pressed="false">Turn on alarm sound</button>
+  <button class="main" id="add">Add camera</button>
+</header>
+<div id="banner" role="alert" hidden><strong></strong><span></span><button id="ack">Acknowledge</button></div>
+<nav role="tablist" aria-label="Screens">
+  <button role="tab" data-tab="live" aria-selected="true">Live</button>
+  <button role="tab" data-tab="search" aria-selected="false">Search</button>
+  <button role="tab" data-tab="test" aria-selected="false">Test photos</button>
+  <button role="tab" data-tab="teach" aria-selected="false">Teach</button>
+</nav>
+<main id="t-live">
+  <section id="cams" aria-label="Cameras"></section>
+  <aside>
+    <h2>Alerts <a href="http://localhost:8080/api/alerts.csv">Download log</a></h2>
+    <div id="log"></div>
+  </aside>
+</main>
+<section class="page" id="t-search" hidden>
+  <h2>Search what the cameras saw</h2>
+  <p>Describe it in your own words. The closest matches come first, so check the pictures: there is always a closest match, even if the thing was never there.</p>
+  <form class="ask" id="s-form"><input id="s-q" placeholder="man in a blue shirt" aria-label="What to look for">
+    <select id="s-h" aria-label="Time"><option value="0">Any time</option><option value="1">Last hour</option><option value="24">Last 24 hours</option><option value="168">Last 7 days</option></select>
+    <button class="main">Search</button><button type="button" id="s-clear">Delete all sightings</button></form>
+  <div class="grid" id="s-out"></div>
+</section>
+<section class="page" id="t-test" hidden>
+  <h2>Test photos</h2>
+  <p>See what the system recognises in your own pictures. They are checked on this computer and not kept.</p>
+  <label class="drop"><input class="sr" id="p-in" type="file" accept="image/*" multiple><b>Choose photos or drop them here</b>JPG or PNG</label>
+  <div id="p-out" aria-live="polite"></div>
+</section>
+<section class="page" id="t-teach" hidden>
+  <h2>Teach it something new</h2>
+  <p>Give 5 to 10 clear pictures of one pet, vehicle or object, from different angles, and a name. The cameras then use that name. It works for things the detector can already see, and not for recognising specific people.</p>
+  <form class="ask" id="l-form"><input id="l-name" maxlength="40" placeholder="Name, for example Mittu the parrot" aria-label="Name">
+    <input id="l-in" type="file" accept="image/*" multiple aria-label="Pictures"><button class="main">Teach</button></form>
+  <p class="msg" id="l-msg" role="status"></p>
+  <div class="grid" id="l-out"></div>
+</section>
+
+<dialog id="dlg"><form method="dialog">
+  <h2>Add camera</h2>
+  <label>Name<input id="f-name" maxlength="40" placeholder="Back gate" autocomplete="off"></label>
+  <label>Camera type<select id="f-brand">
+    <option value="hikvision">Hikvision</option><option value="dahua">Dahua / CP Plus</option>
+    <option value="tapo">TP-Link Tapo</option><option value="url">Other (I have the stream address)</option>
+    <option value="webcam">Webcam on this computer</option></select></label>
+  <div id="g-ip">
+    <label>IP address<input id="f-host" placeholder="192.168.1.64" autocomplete="off"></label>
+    <div class="row"><label>User name<input id="f-user" autocomplete="off"></label>
+    <label>Password<input id="f-pass" type="password" autocomplete="new-password"></label></div>
+  </div>
+  <label id="g-url" hidden>Stream address<input id="f-url" placeholder="rtsp://user:password@192.168.1.64:554/stream" autocomplete="off"></label>
+  <label id="g-idx" hidden>Webcam number<input id="f-idx" type="number" min="0" max="9" value="0"></label>
+  <p class="err" id="f-err" role="alert"></p>
+  <div class="end"><button type="button" id="f-cancel">Cancel</button><button class="main" id="f-ok" type="button">Add camera</button></div>
+</form></dialog>
+<dialog id="shot"><img alt="Picture taken when the alert started"></dialog>
+
+<script>
+const $=s=>document.querySelector(s),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const post=async(u,b,m='POST')=>{const r=await fetch(u,{method:m,headers:{'Content-Type':'application/json','X-Arivien-Action':'1'},body:b?JSON.stringify(b):undefined});const j=await r.json().catch(()=>({}));if(!r.ok)throw Error(j.error||'That did not work. Try again.');return j};
+const cards=new Map();let audio=null,ringing=false;
+
+function card(c){
+  const root=el('article','cam'),view=el('div','view'),img=el('img');img.alt='Live picture from '+c.name;
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 100 100');svg.setAttribute('preserveAspectRatio','none');
+  const gone=el('div','gone'),gb=el('b'),gs=el('span');gone.append(gb,gs);view.append(img,svg,gone);
+  const bar=el('div','bar'),h=el('h2'),src=el('span','src'),arm=el('button');bar.append(h,src,arm);
+  const sees=el('div','sees'),tools=el('div','tools'),lab=el('label'),chk=el('input');chk.type='checkbox';lab.append(chk,'Alert for animals too');
+  const draw=el('button',0,'Draw area'),full=el('button',0,'Whole view'),del=el('button',0,'Remove');
+  tools.append(lab,draw,full,del);const askf=el('form','asker'),aq=el('input'),ab=el('button',0,'Ask'),ans=el('p','answer');aq.placeholder='Ask about this camera: what is the person holding?';aq.maxLength=300;aq.setAttribute('aria-label','Question about '+c.name);ans.setAttribute('role','status');askf.append(aq,ab);
+  askf.onsubmit=async e=>{e.preventDefault();ab.disabled=true;ans.textContent='Looking…';try{ans.textContent=(await post('/api/cameras/'+c.slot+'/ask',{question:aq.value})).answer}catch(x){ans.textContent=x.message}ab.disabled=false};
+  root.append(view,bar,sees,askf,ans,tools);
+  const k={root,view,img,svg,gone,gb,gs,h,src,arm,sees,chk,draw,c,pts:null,online:false};
+  arm.onclick=()=>post('/api/cameras/'+c.slot,{armed:!k.c.armed}).then(tick);
+  chk.onchange=()=>post('/api/cameras/'+c.slot,{animals:chk.checked}).then(tick);
+  full.onclick=()=>{k.pts=null;view.classList.remove('draw');post('/api/cameras/'+c.slot,{zone:[[0,0],[1,0],[1,1],[0,1]]}).then(tick)};
+  del.onclick=()=>confirm('Remove '+k.c.name+'?')&&post('/api/cameras/'+c.slot,null,'DELETE').then(tick);
+  draw.onclick=async()=>{
+    if(k.pts){const p=k.pts;if(p.length>0&&p.length<3)return;k.pts=null;view.classList.remove('draw');if(p.length)await post('/api/cameras/'+c.slot,{zone:p});tick()}
+    else{k.pts=[];view.classList.add('draw');paint(k)}};
+  view.onclick=e=>{if(!k.pts||k.pts.length>19)return;const r=view.getBoundingClientRect();k.pts.push([(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height]);paint(k)};
+  // Load the next picture only when the last has arrived, so many cameras stay smooth.
+  const next=()=>{if(k.dead)return;if(!k.online)return setTimeout(next,400);const i=new Image(),t=performance.now();i.alt=k.img.alt;
+    i.onload=()=>{k.img.replaceWith(i);k.img=i;setTimeout(next,Math.max(20,90-(performance.now()-t)))};i.onerror=()=>setTimeout(next,600);i.src='/api/cameras/'+c.slot+'/frame.jpg?'+Date.now()};
+  next();return k}
+
+function paint(k){
+  const z=k.pts||k.c.zone;k.svg.replaceChildren();const ns='http://www.w3.org/2000/svg';
+  const p=document.createElementNS(ns,'polygon');p.setAttribute('points',z.map(q=>q[0]*100+','+q[1]*100).join(' '));k.svg.append(p);
+  if(k.pts)for(const q of z){const c=document.createElementNS(ns,'ellipse');c.setAttribute('cx',q[0]*100);c.setAttribute('cy',q[1]*100);c.setAttribute('rx',.7);c.setAttribute('ry',1.2);c.setAttribute('fill','#fff');k.svg.append(c)}
+  k.draw.textContent=!k.pts?'Draw area':k.pts.length>=3?'Save area':k.pts.length?'Click '+(3-k.pts.length)+' more':'Cancel drawing'}
+
+const when=t=>new Date(t*1000).toLocaleTimeString([], {hour:'numeric',minute:'2-digit',second:'2-digit'});
+const lasted=a=>{const s=Math.max(0,Math.round((a.ended||Date.now()/1000)-a.started));return s<60?s+' s':Math.floor(s/60)+' min '+s%60+' s'};
+
+function update(s){
+  const on=s.cameras.filter(c=>c.online).length;
+  $('#status').textContent=!s.engine?'Alert engine is not running. Alerts are off.':on+' of '+s.cameras.length+' cameras live, detecting on '+s.device;
+  $('#status').style.color=s.engine?'':'var(--red)';
+  for(const [slot,k] of cards)if(!s.cameras.some(c=>c.slot===slot)){k.dead=true;k.root.remove();cards.delete(slot)}
+  for(const c of s.cameras){
+    let k=cards.get(c.slot);if(!k){k=card(c);cards.set(c.slot,k);$('#cams').append(k.root)}
+    k.c=c;k.online=c.online;k.h.textContent=c.name;k.src.textContent=c.source+(c.online?', '+c.fps+' checks/s':'');
+    if(c.size)k.view.style.aspectRatio=c.size[0]+'/'+c.size[1];
+    k.arm.textContent=c.armed?'Restricted: on':'Restricted: off';k.arm.className=c.armed?'armed':'';k.arm.setAttribute('aria-pressed',c.armed);
+    k.chk.checked=c.animals;k.gone.hidden=c.online;k.gb.textContent='No picture';k.gs.textContent=c.error||'Reconnecting…';
+    k.root.classList.toggle('alert',s.active.some(a=>a.slot===c.slot));k.root.classList.toggle('off',!c.armed);
+    k.sees.replaceChildren();
+    if(c.online){if(!c.objects.length)k.sees.textContent='Nothing recognised right now';
+      else c.objects.forEach((o,i)=>{if(i)k.sees.append(', ');k.sees.append(el('b',c.armed&&o.inside&&o.label==='person'?'in':'',o.name||o.label),' '+Math.round(o.score*100)+'%')})}
+    paint(k)}
+  const b=$('#banner'),open=s.active.filter(a=>!a.acked);b.hidden=!open.length;
+  if(open.length){const a=open.find(x=>x.severity==='critical')||open[0];b.className=a.severity==='critical'?'':'warn';
+    b.children[0].textContent=a.what;b.children[1].textContent=a.camera+', since '+when(a.started)+(open.length>1?' (and '+(open.length-1)+' more)':'')}
+  document.title=(open.length?'ALERT: '+open[0].what+' | ':'')+'Arivien Vision';ringing=open.length>0;
+  const log=$('#log'),key=JSON.stringify(s.history.map(a=>[a.id,a.ended,a.acked,a.snapshot,a.text]));
+  if(log.dataset.key!==key||s.active.length){log.dataset.key=key;log.replaceChildren();
+    if(!s.history.length)log.append(el('p','empty','No alerts yet. When someone enters a restricted area it appears here with a picture.'));
+    for(const a of s.history){const e=el('div','ev'+(a.ended?'':' on')),d=el('div');
+      if(a.snapshot){const i=el('img');i.src='/snapshots/'+a.snapshot;i.alt='Picture from this alert';i.style.cursor='zoom-in';i.onclick=()=>zoom(i);e.append(i)}else e.append(el('div','no'));
+      d.append(el('b',0,a.what),el('small',0,a.camera+', '+when(a.started)+(a.ended?', lasted ':', now ')+lasted(a)));if(a.text){const p=el('p',0,'AI: '+a.text);p.title='Written by AI, can be wrong';d.append(p)};e.append(d);log.append(e)}}}
+
+let busy=false;async function tick(){if(busy)return;busy=true;try{update(await(await fetch('/api/state')).json())}catch{$('#status').textContent='The live screen program has stopped.';$('#status').style.color='var(--red)';for(const k of cards.values())k.online=false}busy=false}
+setInterval(tick,250);tick();
+
+const zoom=i=>{$('#shot img').src=i.src;$('#shot').showModal()};
+const cap=x=>x?x[0].toUpperCase()+x.slice(1):x;
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(o=>{const on=o===b;o.setAttribute('aria-selected',on);$('#t-'+o.dataset.tab).hidden=!on});if(b.dataset.tab==='search')find();if(b.dataset.tab==='teach')known()});
+async function find(){const q=$('#s-q').value.trim(),out=$('#s-out');
+  const rows=await(await fetch('/api/search?q='+encodeURIComponent(q)+'&hours='+$('#s-h').value)).json();out.replaceChildren();
+  if(!rows.length)out.append(el('p','empty','Nothing saved yet. People, animals and vehicles are added as the cameras see them.'));
+  for(const x of rows){const t=el('div','tile'),i=el('img'),d=el('div');i.src='/sightings/'+x.id+'.jpg';i.alt=x.name||x.label;i.onclick=()=>zoom(i);
+    d.append(el('b',0,cap(x.name||x.label)),el('small',0,x.camera+', '+new Date(x.at*1000).toLocaleString([], {day:'numeric',month:'short',hour:'numeric',minute:'2-digit'})));t.append(i,d);out.append(t)}}
+$('#s-form').onsubmit=e=>{e.preventDefault();find()};
+$('#s-clear').onclick=()=>confirm('Delete every saved sighting? This cannot be undone.')&&post('/api/forget').then(find);
+const send=async(u,f)=>{const r=await fetch(u,{method:'POST',headers:{'X-Arivien-Action':'1'},body:f});const j=await r.json().catch(()=>({error:'That did not work. Try again.'}));return j};
+async function test(files){for(const f of files){const box=el('div','result'),left=el('div',0,'Checking '+f.name+'…'),right=el('div');box.append(left,right);$('#p-out').prepend(box);
+  const d=new FormData;d.append('photo',f);const j=await send('/api/test',d);
+  if(j.error){left.textContent=j.error;continue}
+  const i=el('img');i.src=j.picture;i.alt='Result for '+f.name;left.replaceChildren(i);if(j.text){const p=el('p',0,j.text);p.append(el('br'),el('small','empty','Written by AI, can be wrong'));right.append(p)}
+  const qf=el('form','asker'),qi=el('input'),qb=el('button',0,'Ask'),qa=el('p');qf.style.padding='0 0 10px';qi.placeholder='Ask about this picture';qi.setAttribute('aria-label','Question about '+f.name);qf.append(qi,qb);
+  qf.onsubmit=async e=>{e.preventDefault();if(!qi.value.trim())return;qb.disabled=true;qa.textContent='Looking…';const d2=new FormData;d2.append('photo',f);d2.append('question',qi.value+' Answer briefly, using only what is visible.');const k=await send('/api/test',d2);qa.textContent=k.error||k.text||'No answer. Try again.';qb.disabled=false};right.append(qf,qa);
+  const u=el('ul');if(!j.objects.length)u.append(el('li',0,'Nothing recognised in this picture.'));
+  for(const o of j.objects){const li=el('li');li.append(el('b',0,cap(o.name||o.label)),' '+Math.round(o.score*100)+'%'+(o.taught?', taught by you':o.name?' ('+o.label+')':''));u.append(li)}right.append(u)}}
+$('#p-in').onchange=e=>{test([...e.target.files]);e.target.value=''};
+const dz=$('.drop');dz.ondragover=e=>{e.preventDefault();dz.classList.add('over')};dz.ondragleave=()=>dz.classList.remove('over');dz.ondrop=e=>{e.preventDefault();dz.classList.remove('over');test([...e.dataTransfer.files])};
+async function known(){const rows=await(await fetch('/api/taught')).json(),out=$('#l-out');out.replaceChildren();
+  for(const x of rows){const t=el('div','tile'),i=el('img'),d=el('div'),b=el('button',0,'Forget');i.src='/taught/'+x.id+'.jpg';i.alt=x.name;i.onclick=()=>zoom(i);
+    b.onclick=()=>confirm('Forget '+x.name+'?')&&post('/api/unteach',{name:x.name}).then(known);d.append(el('b',0,x.name),el('small',0,x.count+(x.count===1?' picture':' pictures')),el('br'),b);t.append(i,d);out.append(t)}}
+$('#l-form').onsubmit=async e=>{e.preventDefault();const fs=[...$('#l-in').files],m=$('#l-msg');if(!fs.length){m.textContent='Choose some pictures first.';return}
+  m.textContent='Learning…';const d=new FormData;d.append('name',$('#l-name').value);fs.forEach(f=>d.append('photos',f));const j=await send('/api/teach',d);
+  m.textContent=[j.error,j.learned?'Learned from '+j.learned+' of '+fs.length+' pictures, as: '+j.kinds.join(', ')+'.'+(j.kinds.length>1?' Those are different things, so check that every picture shows the same one.':''):'',...(j.problems||[])].filter(Boolean).join('\n');if(j.learned)$('#l-form').reset();known()};
+setInterval(()=>{if(!ringing||!audio)return;for(const [f,t] of [[880,0],[660,.18]]){const o=audio.createOscillator(),g=audio.createGain();o.frequency.value=f;g.gain.value=.15;o.connect(g).connect(audio.destination);o.start(audio.currentTime+t);o.stop(audio.currentTime+t+.15)}},900);
+$('#sound').onclick=e=>{if(audio){audio.close();audio=null}else audio=new AudioContext();e.target.textContent=audio?'Alarm sound is on':'Turn on alarm sound';e.target.setAttribute('aria-pressed',!!audio)};
+$('#ack').onclick=()=>post('/api/ack').then(tick);
+$('#shot').onclick=()=>$('#shot').close();
+const kind=()=>{const b=$('#f-brand').value;$('#g-ip').hidden=b==='url'||b==='webcam';$('#g-url').hidden=b!=='url';$('#g-idx').hidden=b!=='webcam'};
+$('#f-brand').onchange=kind;$('#add').onclick=()=>{$('#f-err').textContent='';kind();$('#dlg').showModal()};$('#f-cancel').onclick=()=>$('#dlg').close();
+$('#dlg form').onsubmit=e=>{e.preventDefault();$('#f-ok').click()};
+$('#f-ok').onclick=async()=>{const b=$('#f-brand').value,d={name:$('#f-name').value,brand:b};
+  if(b==='webcam'){d.kind='webcam';d.index=+$('#f-idx').value}else if(b==='url')d.url=$('#f-url').value||'-';else{d.host=$('#f-host').value;d.user=$('#f-user').value;d.password=$('#f-pass').value}
+  try{await post('/api/cameras',d);$('#dlg').close();$('#dlg form').reset();tick()}catch(e){$('#f-err').textContent=e.message}};
+</script>
+</body>
+</html>

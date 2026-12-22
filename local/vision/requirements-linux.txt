@@ -1,0 +1,11 @@
+onnxruntime-gpu==1.32.0
+opencv-python
+numpy
+paho-mqtt>=2
+flask
+waitress
+tokenizers==0.22.2
+# NVIDIA CUDA libraries for ONNX Runtime on the GPU (Linux).
+nvidia-curand
+nvidia-cudnn-cu13
+nvidia-cuda-runtime
