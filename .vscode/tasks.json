@@ -1,0 +1,67 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Run Arivien demo (WSL)",
+      "type": "process",
+      "command": "wsl.exe",
+      "args": [
+        "-d",
+        "Ubuntu",
+        "--cd",
+        "${workspaceFolder}",
+        "--",
+        "bash",
+        "local/run-demo.sh"
+      ],
+      "group": "build",
+      "isBackground": true,
+      "problemMatcher": []
+    },
+    {
+      "label": "Vision: alert engine",
+      "type": "process",
+      "command": "wsl.exe",
+      "args": [
+        "-d",
+        "Ubuntu",
+        "--cd",
+        "${workspaceFolder}",
+        "--",
+        "bash",
+        "local/run-demo.sh",
+        "vision"
+      ],
+      "presentation": {
+        "panel": "dedicated"
+      },
+      "isBackground": true,
+      "problemMatcher": []
+    },
+    {
+      "label": "Vision: live screen",
+      "type": "process",
+      "command": "${userHome}/arivien-webcam/venv2/Scripts/python.exe",
+      "args": [
+        "local/vision/app.py"
+      ],
+      "presentation": {
+        "panel": "dedicated"
+      },
+      "isBackground": true,
+      "problemMatcher": []
+    },
+    {
+      "label": "Run Arivien Vision",
+      "dependsOn": [
+        "Vision: alert engine",
+        "Vision: live screen"
+      ],
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+      "problemMatcher": []
+    }
+  ]
+}
