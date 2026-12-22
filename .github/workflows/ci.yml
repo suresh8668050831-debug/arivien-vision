@@ -1,0 +1,32 @@
+name: CI
+on:
+  push:
+  pull_request:
+
+jobs:
+  engine:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: engine
+      - name: Unit tests
+        run: cd engine && cargo test --locked
+      - name: Every example config passes --check
+        run: |
+          cd engine && cargo build --release --locked
+          for f in ../config/arivien.yml ../config/examples/*.yml; do
+            ./target/release/arivien-engine --config "$f" --check --log-level ERROR
+          done
+      - name: Compose files are valid
+        run: |
+          cp .env.example .env
+          docker compose config -q
+          docker compose -f docker-compose.yml -f compose.hailo.yml config -q
+          docker compose -f docker-compose.yml -f compose.jetson.yml config -q
+          docker compose -f docker-compose.yml -f compose.hailo.yml -f compose.lanes.yml config -q
+          docker compose -f docker-compose.yml -f compose.jetson.yml -f compose.lanes.yml config -q
+      - name: Engine image builds
+        run: docker build -t arivien/engine:ci engine
