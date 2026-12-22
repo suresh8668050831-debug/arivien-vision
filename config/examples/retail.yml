@@ -1,0 +1,93 @@
+# Retail AI Vision Box: order packing check, billing counter watch, stockroom entry
+# Floor chime & light = red lamp plus buzzer. WhatsApp alerts carry a photo.
+#
+# Zone and model names must match the ones drawn / trained in Frigate.
+# Copy to config/arivien.yml and adjust. See docs/use-cases.md.
+
+site_name: "City Store"
+timezone: Asia/Kolkata
+database: /data/arivien.db
+
+mqtt:
+  host: mosquitto
+  port: 1883
+  username: ${MQTT_USER:-}
+  password: ${MQTT_PASSWORD:-}
+  topic_prefix: frigate
+
+frigate:
+  api_url: http://frigate:5000
+  ui_url: ${FRIGATE_UI_URL:-}
+
+tower:
+  driver: ${TOWER_DRIVER:-mock}         # mock | gpio | serial
+  buzzer_seconds: 5
+  pins: { red: 17, buzzer: 22 }
+  active_high: false
+  port: ${ARIVIEN_RELAY_PORT:-/dev/ttyUSB0}
+  relays: { red: 1, buzzer: 2 }
+
+notify:
+  cooldown_seconds: 300
+  notify_on_clear: true
+  attach_snapshot: true
+  webhook:
+    url: ${WEBHOOK_URL:-}
+  whatsapp:
+    phone_number_id: ${WHATSAPP_PHONE_NUMBER_ID:-}
+    token: ${WHATSAPP_TOKEN:-}
+    to: [ "${WHATSAPP_TO:-}" ]
+    mode: text
+    template: arivien_alert
+    language: en
+  ntfy:
+    server: ${NTFY_SERVER:-https://ntfy.sh}
+    topic: ${NTFY_TOPIC:-}
+    click_url: ${DASHBOARD_URL:-}
+
+frigate_offline: { enabled: true, trigger_after: 30, startup_grace: 60 }
+broker_link: { enabled: true, trigger_after: 30 }
+
+web:
+  username: admin
+  password: ${DASHBOARD_PASSWORD:-}
+
+rules:
+  - id: order_packing
+    name: Wrong or missing item in order
+    type: classification
+    camera: packing
+    model: order_box
+    bad_states: [wrong_item, missing_item]
+    good_states: [correct]
+    trigger_after: 3
+    clear_after: 3
+    severity: critical
+
+  - id: billing_counter
+    name: Billing counter empty
+    type: absence
+    camera: checkout
+    zone: billing_counter
+    object: person
+    trigger_after: 90
+    clear_after: 5
+    severity: warning
+    schedule:
+      - days: [mon, tue, wed, thu, fri, sat]
+        start: "10:00"
+        end: "21:30"
+
+  - id: stockroom_entry
+    name: Unapproved stockroom entry
+    type: restricted_zone
+    camera: stockroom
+    zone: stockroom_floor
+    object: person
+    trigger_after: 2
+    clear_after: 15
+    severity: critical
+    schedule:
+      - days: [mon, tue, wed, thu, fri, sat, sun]
+        start: "21:30"
+        end: "09:30"

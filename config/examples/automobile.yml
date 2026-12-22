@@ -1,0 +1,124 @@
+# Automobile AI Vision Box: component & bin accuracy, line station coverage, safety zone
+# Each work cell has its own tower; the press zone alert drives every tower.
+#
+# Zone and model names must match the ones drawn / trained in Frigate.
+# Copy to config/arivien.yml and adjust. See docs/use-cases.md.
+
+site_name: "Assembly Line B"
+timezone: Asia/Kolkata
+database: /data/arivien.db
+
+mqtt:
+  host: mosquitto
+  port: 1883
+  username: ${MQTT_USER:-}
+  password: ${MQTT_PASSWORD:-}
+  topic_prefix: frigate
+
+frigate:
+  api_url: http://frigate:5000
+  ui_url: ${FRIGATE_UI_URL:-}
+
+tower:
+  driver: ${TOWER_DRIVER:-mock}         # mock | gpio | serial
+  buzzer_seconds: 5
+  pins: { red: 17, green: 27, buzzer: 22 }
+  active_high: false
+  port: ${ARIVIEN_RELAY_PORT:-/dev/ttyUSB0}
+  relays: { red: 1, green: 2, buzzer: 3 }
+
+# One small tower per lane / bay, all on one 4-channel USB relay board.
+towers:
+  cell_1:
+    driver: ${LANE_TOWER_DRIVER:-mock}
+    port: ${LANE_RELAY_PORT:-/dev/ttyUSB1}
+    relays: { red: 1, buzzer: 2 }
+    buzzer_seconds: 5
+  cell_2:
+    driver: ${LANE_TOWER_DRIVER:-mock}
+    port: ${LANE_RELAY_PORT:-/dev/ttyUSB1}
+    relays: { red: 3, buzzer: 4 }
+    buzzer_seconds: 5
+
+notify:
+  cooldown_seconds: 300
+  notify_on_clear: true
+  attach_snapshot: true
+  webhook:
+    url: ${WEBHOOK_URL:-}
+  whatsapp:
+    phone_number_id: ${WHATSAPP_PHONE_NUMBER_ID:-}
+    token: ${WHATSAPP_TOKEN:-}
+    to: [ "${WHATSAPP_TO:-}" ]
+    mode: template
+    template: arivien_alert
+    language: en
+  ntfy:
+    server: ${NTFY_SERVER:-https://ntfy.sh}
+    topic: ${NTFY_TOPIC:-}
+    click_url: ${DASHBOARD_URL:-}
+
+frigate_offline: { enabled: true, trigger_after: 30, startup_grace: 60 }
+broker_link: { enabled: true, trigger_after: 30 }
+
+web:
+  username: admin
+  password: ${DASHBOARD_PASSWORD:-}
+
+rules:
+  - id: component_bin_cell_1
+    name: Wrong part in cell 1 bins
+    type: classification
+    camera: cell1
+    model: component_bin
+    bad_states: [wrong_part, missing_part]
+    good_states: [correct]
+    trigger_after: 3
+    clear_after: 3
+    severity: critical
+    tower: cell_1
+
+  - id: component_bin_cell_2
+    name: Wrong part in cell 2 bins
+    type: classification
+    camera: cell2
+    model: component_bin
+    bad_states: [wrong_part, missing_part]
+    good_states: [correct]
+    trigger_after: 3
+    clear_after: 3
+    severity: critical
+    tower: cell_2
+
+  - id: line_station
+    name: Work cell unmanned
+    type: absence
+    camera: cell1
+    zone: cell_1_station
+    object: person
+    trigger_after: 120
+    clear_after: 5
+    severity: warning
+    notify_to:
+      whatsapp: [ "${WHATSAPP_SUPERVISORS:-}" ]
+    schedule:
+      - days: [mon, tue, wed, thu, fri, sat]
+        start: "07:00"
+        end: "23:00"
+
+  - id: press_safety_zone
+    name: Person inside press / robot zone
+    type: restricted_zone
+    camera: press_cam
+    zone: press_zone
+    object: person
+    trigger_after: 2
+    clear_after: 15
+    severity: critical
+    tower: [default, cell_1, cell_2]
+    notify_to:
+      whatsapp: [ "${WHATSAPP_SUPERVISORS:-}" ]
+    schedule:
+      - days: [mon, tue, wed, thu, fri, sat]
+        start: "07:00"
+        end: "23:00"

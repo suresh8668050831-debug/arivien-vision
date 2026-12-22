@@ -1,0 +1,121 @@
+# Logistics AI Vision Box: per-chute parcel sorting, manifest bay presence, yard entry
+# Each sorting chute has its own lane buzzer; a misroute on chute 2 only sounds lane 2.
+#
+# Zone and model names must match the ones drawn / trained in Frigate.
+# Copy to config/arivien.yml and adjust. See docs/use-cases.md.
+
+site_name: "Logistics Hub"
+timezone: Asia/Kolkata
+database: /data/arivien.db
+
+mqtt:
+  host: mosquitto
+  port: 1883
+  username: ${MQTT_USER:-}
+  password: ${MQTT_PASSWORD:-}
+  topic_prefix: frigate
+
+frigate:
+  api_url: http://frigate:5000
+  ui_url: ${FRIGATE_UI_URL:-}
+
+tower:
+  driver: ${TOWER_DRIVER:-mock}         # mock | gpio | serial
+  buzzer_seconds: 5
+  pins: { red: 17, green: 27, buzzer: 22 }
+  active_high: false
+  port: ${ARIVIEN_RELAY_PORT:-/dev/ttyUSB0}
+  relays: { red: 1, green: 2, buzzer: 3 }
+
+# One small tower per lane / bay, all on one 4-channel USB relay board.
+towers:
+  lane_1:
+    driver: ${LANE_TOWER_DRIVER:-mock}
+    port: ${LANE_RELAY_PORT:-/dev/ttyUSB1}
+    relays: { red: 1, buzzer: 2 }
+    buzzer_seconds: 5
+  lane_2:
+    driver: ${LANE_TOWER_DRIVER:-mock}
+    port: ${LANE_RELAY_PORT:-/dev/ttyUSB1}
+    relays: { red: 3, buzzer: 4 }
+    buzzer_seconds: 5
+
+notify:
+  cooldown_seconds: 300
+  notify_on_clear: true
+  attach_snapshot: true
+  webhook:
+    url: ${WEBHOOK_URL:-}
+  whatsapp:
+    phone_number_id: ${WHATSAPP_PHONE_NUMBER_ID:-}
+    token: ${WHATSAPP_TOKEN:-}
+    to: [ "${WHATSAPP_TO:-}" ]
+    mode: template
+    template: arivien_alert
+    language: en
+  ntfy:
+    server: ${NTFY_SERVER:-https://ntfy.sh}
+    topic: ${NTFY_TOPIC:-}
+    click_url: ${DASHBOARD_URL:-}
+
+frigate_offline: { enabled: true, trigger_after: 30, startup_grace: 60 }
+broker_link: { enabled: true, trigger_after: 30 }
+
+web:
+  username: admin
+  password: ${DASHBOARD_PASSWORD:-}
+
+rules:
+  - id: chute_1_sort
+    name: Misrouted parcel on chute 1
+    type: classification
+    camera: chute1
+    model: parcel_chute
+    bad_states: [misrouted]
+    good_states: [correct, empty]
+    trigger_after: 3
+    clear_after: 3
+    severity: critical
+    tower: lane_1
+
+  - id: chute_2_sort
+    name: Misrouted parcel on chute 2
+    type: classification
+    camera: chute2
+    model: parcel_chute
+    bad_states: [misrouted]
+    good_states: [correct, empty]
+    trigger_after: 3
+    clear_after: 3
+    severity: critical
+    tower: lane_2
+
+  - id: manifest_bay_presence
+    name: Manifest bay unmanned
+    type: absence
+    camera: dock
+    zone: manifest_bay
+    object: person
+    trigger_after: 120
+    clear_after: 5
+    severity: warning
+    notify_to:
+      whatsapp: [ "${WHATSAPP_LEADS:-}" ]
+    schedule:
+      - days: [mon, tue, wed, thu, fri, sat]
+        start: "06:00"
+        end: "22:00"
+
+  - id: yard_entry
+    name: Person in loading bay after hours
+    type: restricted_zone
+    camera: yard
+    zone: loading_bay
+    object: person
+    trigger_after: 2
+    clear_after: 15
+    severity: critical
+    schedule:
+      - days: [mon, tue, wed, thu, fri, sat, sun]
+        start: "22:00"
+        end: "06:00"

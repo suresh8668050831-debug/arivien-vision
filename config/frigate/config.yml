@@ -1,0 +1,126 @@
+# Frigate 0.18 config for an Arivien AI Box.
+# Docs: https://docs.frigate.video/configuration/
+#
+# Draw zones / masks and train classification models in the Frigate UI
+# (https://<box-ip>:8971); the UI writes them back into this file.
+# Camera passwords come from .env as {FRIGATE_*} variables.
+
+mqtt:
+  enabled: true
+  host: mosquitto
+  port: 1883
+  user: '{FRIGATE_MQTT_USER}'
+  password: '{FRIGATE_MQTT_PASSWORD}'
+
+# ---------------------------------------------------------------------------
+# Detector. Pick ONE block for the box's hardware.
+# ---------------------------------------------------------------------------
+# Laptop / dev PC without an accelerator (Weeks 1-2 proof of concept):
+detectors:
+  cpu:
+    type: cpu
+
+model:
+  width: 320
+  height: 320
+  input_tensor: nhwc
+  input_pixel_format: rgb
+  input_dtype: int
+  model_type: yolo-generic
+  labelmap_path: /labelmap/coco-80.txt
+
+# Option A, NVIDIA Jetson Orin Nano (use image tag stable-tensorrt-jp6):
+#   Generate a YOLO ONNX model (see docs.frigate.video "ONNX" section), then:
+# detectors:
+#   onnx:
+#     type: onnx
+# model:
+#   model_type: yolo-generic
+#   width: 320
+#   height: 320
+#   input_tensor: nchw
+#   input_dtype: float
+#   path: /config/model_cache/yolo.onnx
+#   labelmap_path: /labelmap/coco-80.txt
+
+# Laptop / dev PC without an accelerator (Weeks 1-2 proof of concept):
+# detectors:
+#   cpu:
+#     type: cpu
+
+# ---------------------------------------------------------------------------
+# Defaults: 5 FPS detection is plenty for trays and absence checks.
+# ---------------------------------------------------------------------------
+detect:
+  enabled: true
+  fps: 5
+
+objects:
+  track: [person, bottle]
+
+record:
+  enabled: true
+  motion:          # keep footage with motion for 3 days (Frigate 0.18 format)
+    days: 3
+  alerts:
+    retain:
+      days: 14
+      mode: motion
+
+snapshots:
+  enabled: true
+  retain:
+    default: 14
+
+# ---------------------------------------------------------------------------
+# Cameras
+# ---------------------------------------------------------------------------
+cameras:
+  # Workbench camera: tray + packing station. Hikvision DS-2CD1023G0E-I main
+  # stream = /Streaming/Channels/101, sub stream (detect) = /102.
+  bench:
+    ffmpeg:
+      inputs:
+        - path: rtsp://127.0.0.1:8554/dummy?video=libx264&fps=5
+          roles: [detect, record]
+    detect:
+      width: 640
+      height: 360
+    zones:
+      # Placeholder polygon; redraw it in the UI over the operator's standing area.
+      packing_station:
+        coordinates: 0.05,0.35,0.55,0.35,0.55,0.98,0.05,0.98
+        objects: [person]
+        inertia: 3       # bounding box must be in the zone 3 frames in a row
+
+  # Stockroom camera. Tapo C200: stream1 = 1080p, stream2 = 360p.
+  stockroom:
+    ffmpeg:
+      inputs:
+        - path: rtsp://127.0.0.1:8554/dummy?video=libx264&fps=5
+          roles: [detect, record]
+    detect:
+      width: 640
+      height: 360
+    zones:
+      stockroom_floor:
+        coordinates: 0.0,0.3,1.0,0.3,1.0,1.0,0.0,1.0
+        objects: [person]
+        inertia: 3
+
+# ---------------------------------------------------------------------------
+# Tray verification model. Create it in the UI (Classification > States >
+# Add Classification) with classes: correct, wrong_item, occluded. The wizard
+# writes the crop; the block below documents the result.
+# ---------------------------------------------------------------------------
+# classification:
+#   custom:
+#     white_tray:
+#       threshold: 0.8
+#       state_config:
+#         motion: true
+#         interval: 5
+#         cameras:
+#           bench:
+#             crop: [0.55, 0.30, 0.95, 0.75]
+version: 0.18-0

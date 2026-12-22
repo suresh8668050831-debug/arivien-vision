@@ -1,0 +1,89 @@
+# Medical AI Vision Box: supply & kit matching, triage desk coverage, restricted room entry
+# Snapshots are off by default here (patient privacy): alerts are text only.
+#
+# Zone and model names must match the ones drawn / trained in Frigate.
+# Copy to config/arivien.yml and adjust. See docs/use-cases.md.
+
+site_name: "Clinic - OPD Block"
+timezone: Asia/Kolkata
+database: /data/arivien.db
+
+mqtt:
+  host: mosquitto
+  port: 1883
+  username: ${MQTT_USER:-}
+  password: ${MQTT_PASSWORD:-}
+  topic_prefix: frigate
+
+frigate:
+  api_url: http://frigate:5000
+  ui_url: ${FRIGATE_UI_URL:-}
+
+tower:
+  driver: ${TOWER_DRIVER:-mock}         # mock | gpio | serial
+  buzzer_seconds: 5
+  pins: { red: 17, green: 27, buzzer: 22 }
+  active_high: false
+  port: ${ARIVIEN_RELAY_PORT:-/dev/ttyUSB0}
+  relays: { red: 1, green: 2, buzzer: 3 }
+
+notify:
+  cooldown_seconds: 300
+  notify_on_clear: true
+  attach_snapshot: false
+  webhook:
+    url: ${WEBHOOK_URL:-}
+  whatsapp:
+    phone_number_id: ${WHATSAPP_PHONE_NUMBER_ID:-}
+    token: ${WHATSAPP_TOKEN:-}
+    to: [ "${WHATSAPP_TO:-}" ]
+    mode: text
+    template: arivien_alert
+    language: en
+  ntfy:
+    server: ${NTFY_SERVER:-https://ntfy.sh}
+    topic: ${NTFY_TOPIC:-}
+    click_url: ${DASHBOARD_URL:-}
+
+frigate_offline: { enabled: true, trigger_after: 30, startup_grace: 60 }
+broker_link: { enabled: true, trigger_after: 30 }
+
+web:
+  username: admin
+  password: ${DASHBOARD_PASSWORD:-}
+
+rules:
+  - id: kit_matching
+    name: Mismatched surgical tray
+    type: classification
+    camera: cssd
+    model: surgical_tray
+    bad_states: [mismatched]
+    good_states: [correct]
+    trigger_after: 3
+    clear_after: 3
+    severity: critical
+
+  - id: triage_desk
+    name: Triage desk unattended (24x7)
+    type: absence
+    camera: reception
+    zone: triage_desk
+    object: person
+    trigger_after: 120
+    clear_after: 5
+    severity: warning
+
+  - id: restricted_room
+    name: Entry into supply / lab room
+    type: restricted_zone
+    camera: corridor
+    zone: supply_room
+    object: person
+    trigger_after: 2
+    clear_after: 15
+    severity: critical
+    schedule:
+      - days: [mon, tue, wed, thu, fri, sat, sun]
+        start: "20:00"
+        end: "08:00"

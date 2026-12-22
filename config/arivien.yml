@@ -1,0 +1,127 @@
+# Arivien engine config. ${VAR} values come from the environment (.env).
+#
+# Zones and classification models referenced here are drawn and trained in
+# the Frigate UI (http://<box-ip>:8971); their names must match exactly.
+
+site_name: "Demo Workshop"
+timezone: Asia/Kolkata
+database: /data/arivien.db
+
+mqtt:
+  host: mosquitto
+  port: 1883
+  username: ${MQTT_USER:-}
+  password: ${MQTT_PASSWORD:-}
+  topic_prefix: frigate
+
+frigate:
+  api_url: http://frigate:5000          # internal API, used to grab alert snapshots
+  ui_url: ${FRIGATE_UI_URL:-}           # link shown on the dashboard, e.g. https://192.168.1.50:8971
+
+# ---------------------------------------------------------------------------
+# Shop-floor signal tower (red / green lamp + buzzer)
+# ---------------------------------------------------------------------------
+tower:
+  driver: ${TOWER_DRIVER:-mock}         # mock | gpio | serial
+  buzzer_seconds: 5                     # 0 = sound until acknowledged on the dashboard
+  # gpio driver (Raspberry Pi 5 -> relay board), BCM pin numbers:
+  pins: { red: 17, green: 27, buzzer: 22 }
+  active_high: false                    # most cheap relay boards switch on LOW
+  # serial driver (LCUS-type USB relay board):
+  port: /dev/ttyUSB0
+  relays: { red: 1, green: 2, buzzer: 3 }
+
+# ---------------------------------------------------------------------------
+# Phone / system notifications (configure any, all, or none)
+# ---------------------------------------------------------------------------
+notify:
+  cooldown_seconds: 300                 # max one notification per rule per 5 min
+  give_up_after_seconds: 86400          # unsent messages are kept and retried this long (also across reboots)
+  notify_on_clear: true
+  attach_snapshot: true
+  webhook:
+    url: ${WEBHOOK_URL:-}
+  whatsapp:                             # Meta WhatsApp Business Cloud API
+    phone_number_id: ${WHATSAPP_PHONE_NUMBER_ID:-}
+    token: ${WHATSAPP_TOKEN:-}
+    to: [ "${WHATSAPP_TO:-}" ]          # E.164 without '+', e.g. 919876543210
+    mode: template                      # template | text (see docs/whatsapp.md)
+    template: arivien_alert
+    language: en
+  ntfy:
+    server: ${NTFY_SERVER:-https://ntfy.sh}
+    topic: ${NTFY_TOPIC:-}
+    click_url: ${DASHBOARD_URL:-}
+
+# Raises a critical alert if Frigate stops reporting, or never reports at all
+# within startup_grace seconds of the broker connecting (all monitoring is down).
+frigate_offline:
+  enabled: true
+  trigger_after: 30
+  startup_grace: 60
+
+# Raises a critical alert if the engine loses the MQTT broker for 30 s.
+broker_link:
+  enabled: true
+  trigger_after: 30
+
+# Dashboard login. Leave the password empty to keep it open on the LAN.
+web:
+  username: admin
+  password: ${DASHBOARD_PASSWORD:-}
+
+# ---------------------------------------------------------------------------
+# Rules
+#   trigger_after: seconds the problem must persist before alerting
+#   clear_after:   seconds it must be gone before the alert clears
+#   severity:      critical | warning | info
+#   tower / notify: drive the lamp+buzzer / send notifications (default true)
+#   schedule:      optional list of {days, start, end}; outside it the rule is idle
+# ---------------------------------------------------------------------------
+rules:
+  # 1. Product & placement verification (right vs wrong item in the tray).
+  #    Frigate state-classification model "white_tray" on camera "bench",
+  #    trained with classes: correct, wrong_item, occluded (hand over tray).
+  - id: tray_check
+    name: Wrong bottle in white tray
+    type: classification
+    camera: bench
+    model: white_tray
+    bad_states: [wrong_item]
+    good_states: [correct]              # anything else (occluded, empty) pauses the timers
+    trigger_after: 3
+    clear_after: 3
+    severity: critical
+
+  # 2. Station absence: nobody at the packing station for 2 minutes in shift.
+  - id: packing_absence
+    name: Packing station unmanned
+    type: absence
+    camera: bench
+    zone: packing_station
+    object: person
+    trigger_after: 120
+    clear_after: 5
+    severity: warning
+    schedule:
+      - days: [mon, tue, wed, thu, fri, sat]
+        start: "09:00"
+        end: "13:00"
+      - days: [mon, tue, wed, thu, fri, sat]
+        start: "14:00"
+        end: "18:30"
+
+  # 3. Restricted zone: anyone in the stockroom after hours.
+  - id: stockroom_entry
+    name: Stockroom entry after hours
+    type: restricted_zone
+    camera: stockroom
+    zone: stockroom_floor
+    object: person
+    trigger_after: 2
+    clear_after: 15
+    severity: critical
+    schedule:
+      - days: [mon, tue, wed, thu, fri, sat, sun]
+        start: "20:00"
+        end: "08:00"                    # overnight windows are fine

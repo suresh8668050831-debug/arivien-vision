@@ -1,0 +1,91 @@
+# Warehouse AI Vision Box: bin & carton verification, dock presence, restricted racks
+# Floor tower and buzzer for the bay; supervisors get the high-value aisle alerts.
+#
+# Zone and model names must match the ones drawn / trained in Frigate.
+# Copy to config/arivien.yml and adjust. See docs/use-cases.md.
+
+site_name: "Warehouse A"
+timezone: Asia/Kolkata
+database: /data/arivien.db
+
+mqtt:
+  host: mosquitto
+  port: 1883
+  username: ${MQTT_USER:-}
+  password: ${MQTT_PASSWORD:-}
+  topic_prefix: frigate
+
+frigate:
+  api_url: http://frigate:5000
+  ui_url: ${FRIGATE_UI_URL:-}
+
+tower:
+  driver: ${TOWER_DRIVER:-mock}         # mock | gpio | serial
+  buzzer_seconds: 5
+  pins: { red: 17, green: 27, buzzer: 22 }
+  active_high: false
+  port: ${ARIVIEN_RELAY_PORT:-/dev/ttyUSB0}
+  relays: { red: 1, green: 2, buzzer: 3 }
+
+notify:
+  cooldown_seconds: 300
+  notify_on_clear: true
+  attach_snapshot: true
+  webhook:
+    url: ${WEBHOOK_URL:-}
+  whatsapp:
+    phone_number_id: ${WHATSAPP_PHONE_NUMBER_ID:-}
+    token: ${WHATSAPP_TOKEN:-}
+    to: [ "${WHATSAPP_TO:-}" ]
+    mode: template
+    template: arivien_alert
+    language: en
+  ntfy:
+    server: ${NTFY_SERVER:-https://ntfy.sh}
+    topic: ${NTFY_TOPIC:-}
+    click_url: ${DASHBOARD_URL:-}
+
+frigate_offline: { enabled: true, trigger_after: 30, startup_grace: 60 }
+broker_link: { enabled: true, trigger_after: 30 }
+
+web:
+  username: admin
+  password: ${DASHBOARD_PASSWORD:-}
+
+rules:
+  - id: bin_check
+    name: Wrong SKU or tote in bin
+    type: classification
+    camera: pick_station
+    model: bin_tote
+    bad_states: [wrong_sku, wrong_tote]
+    good_states: [correct]
+    trigger_after: 3
+    clear_after: 3
+    severity: critical
+
+  - id: dock_presence
+    name: Packing / dispatch bay empty
+    type: absence
+    camera: dock
+    zone: dispatch_bay
+    object: person
+    trigger_after: 180
+    clear_after: 5
+    severity: warning
+    schedule:
+      - days: [mon, tue, wed, thu, fri, sat]
+        start: "08:00"
+        end: "20:00"
+
+  - id: high_value_aisle
+    name: Entry into high-value aisle
+    type: restricted_zone
+    camera: aisle_cam
+    zone: high_value_aisle
+    object: person
+    trigger_after: 2
+    clear_after: 15
+    severity: critical
+    notify_to:
+      whatsapp: [ "${WHATSAPP_SUPERVISORS:-}" ]

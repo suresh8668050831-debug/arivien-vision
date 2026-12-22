@@ -1,0 +1,95 @@
+# Key & Dispatch AI Vision Box: key hook check, dispatch desk coverage, key locker access
+# Every alert is kept in the audit log: Download log (CSV) on the dashboard.
+#
+# Zone and model names must match the ones drawn / trained in Frigate.
+# Copy to config/arivien.yml and adjust. See docs/use-cases.md.
+
+site_name: "Fleet Key Room"
+timezone: Asia/Kolkata
+database: /data/arivien.db
+
+mqtt:
+  host: mosquitto
+  port: 1883
+  username: ${MQTT_USER:-}
+  password: ${MQTT_PASSWORD:-}
+  topic_prefix: frigate
+
+frigate:
+  api_url: http://frigate:5000
+  ui_url: ${FRIGATE_UI_URL:-}
+
+tower:
+  driver: ${TOWER_DRIVER:-mock}         # mock | gpio | serial
+  buzzer_seconds: 5
+  pins: { red: 17, buzzer: 22 }
+  active_high: false
+  port: ${ARIVIEN_RELAY_PORT:-/dev/ttyUSB0}
+  relays: { red: 1, buzzer: 2 }
+
+notify:
+  cooldown_seconds: 300
+  notify_on_clear: true
+  attach_snapshot: true
+  webhook:
+    url: ${WEBHOOK_URL:-}
+  whatsapp:
+    phone_number_id: ${WHATSAPP_PHONE_NUMBER_ID:-}
+    token: ${WHATSAPP_TOKEN:-}
+    to: [ "${WHATSAPP_TO:-}" ]
+    mode: text
+    template: arivien_alert
+    language: en
+  ntfy:
+    server: ${NTFY_SERVER:-https://ntfy.sh}
+    topic: ${NTFY_TOPIC:-}
+    click_url: ${DASHBOARD_URL:-}
+
+frigate_offline: { enabled: true, trigger_after: 30, startup_grace: 60 }
+broker_link: { enabled: true, trigger_after: 30 }
+
+web:
+  username: admin
+  password: ${DASHBOARD_PASSWORD:-}
+
+rules:
+  - id: key_hook_check
+    name: Key on the wrong hook
+    type: classification
+    camera: key_cabinet
+    model: key_board
+    bad_states: [wrong_hook, wrong_tray]
+    good_states: [correct, empty_slot]
+    trigger_after: 3
+    clear_after: 3
+    severity: critical
+
+  - id: dispatch_desk
+    name: Dispatch counter left empty
+    type: absence
+    camera: dispatch
+    zone: dispatch_counter
+    object: person
+    trigger_after: 300
+    clear_after: 5
+    severity: warning
+    schedule:
+      - days: [mon, tue, wed, thu, fri, sat]
+        start: "07:00"
+        end: "21:00"
+
+  - id: key_locker_access
+    name: Person at key board out of hours
+    type: restricted_zone
+    camera: key_cabinet
+    zone: key_board_front
+    object: person
+    trigger_after: 2
+    clear_after: 15
+    severity: critical
+    notify_to:
+      whatsapp: [ "${WHATSAPP_OWNER:-}" ]
+    schedule:
+      - days: [mon, tue, wed, thu, fri, sat, sun]
+        start: "21:00"
+        end: "07:00"

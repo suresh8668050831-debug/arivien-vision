@@ -1,0 +1,118 @@
+# Aerospace AI Vision Box: kit & fastener verification, cleanroom presence, hangar access
+# Multi-bay: each bay's tool tray drives that bay's tower.
+#
+# Zone and model names must match the ones drawn / trained in Frigate.
+# Copy to config/arivien.yml and adjust. See docs/use-cases.md.
+
+site_name: "MRO Hangar 2"
+timezone: Asia/Kolkata
+database: /data/arivien.db
+
+mqtt:
+  host: mosquitto
+  port: 1883
+  username: ${MQTT_USER:-}
+  password: ${MQTT_PASSWORD:-}
+  topic_prefix: frigate
+
+frigate:
+  api_url: http://frigate:5000
+  ui_url: ${FRIGATE_UI_URL:-}
+
+tower:
+  driver: ${TOWER_DRIVER:-mock}         # mock | gpio | serial
+  buzzer_seconds: 5
+  pins: { red: 17, green: 27, buzzer: 22 }
+  active_high: false
+  port: ${ARIVIEN_RELAY_PORT:-/dev/ttyUSB0}
+  relays: { red: 1, green: 2, buzzer: 3 }
+
+# One small tower per lane / bay, all on one 4-channel USB relay board.
+towers:
+  bay_1:
+    driver: ${LANE_TOWER_DRIVER:-mock}
+    port: ${LANE_RELAY_PORT:-/dev/ttyUSB1}
+    relays: { red: 1, buzzer: 2 }
+    buzzer_seconds: 5
+  bay_2:
+    driver: ${LANE_TOWER_DRIVER:-mock}
+    port: ${LANE_RELAY_PORT:-/dev/ttyUSB1}
+    relays: { red: 3, buzzer: 4 }
+    buzzer_seconds: 5
+
+notify:
+  cooldown_seconds: 300
+  notify_on_clear: true
+  attach_snapshot: true
+  webhook:
+    url: ${WEBHOOK_URL:-}
+  whatsapp:
+    phone_number_id: ${WHATSAPP_PHONE_NUMBER_ID:-}
+    token: ${WHATSAPP_TOKEN:-}
+    to: [ "${WHATSAPP_TO:-}" ]
+    mode: template
+    template: arivien_alert
+    language: en
+  ntfy:
+    server: ${NTFY_SERVER:-https://ntfy.sh}
+    topic: ${NTFY_TOPIC:-}
+    click_url: ${DASHBOARD_URL:-}
+
+frigate_offline: { enabled: true, trigger_after: 30, startup_grace: 60 }
+broker_link: { enabled: true, trigger_after: 30 }
+
+web:
+  username: admin
+  password: ${DASHBOARD_PASSWORD:-}
+
+rules:
+  - id: fastener_kit_bay_1
+    name: Missing or wrong part in bay 1 tray
+    type: classification
+    camera: bay1
+    model: fastener_kit
+    bad_states: [missing_part, wrong_part]
+    good_states: [complete]
+    trigger_after: 3
+    clear_after: 3
+    severity: critical
+    tower: bay_1
+
+  - id: fastener_kit_bay_2
+    name: Missing or wrong part in bay 2 tray
+    type: classification
+    camera: bay2
+    model: fastener_kit
+    bad_states: [missing_part, wrong_part]
+    good_states: [complete]
+    trigger_after: 3
+    clear_after: 3
+    severity: critical
+    tower: bay_2
+
+  - id: cleanroom_presence
+    name: Cleanroom operators below minimum
+    type: absence
+    camera: cleanroom
+    zone: cleanroom_bench
+    object: person
+    trigger_after: 300
+    clear_after: 5
+    severity: warning
+    min_count: 2
+    schedule:
+      - days: [mon, tue, wed, thu, fri, sat]
+        start: "06:00"
+        end: "22:00"
+
+  - id: hangar_access
+    name: Entry into controlled hangar zone
+    type: restricted_zone
+    camera: hangar
+    zone: controlled_zone
+    object: person
+    trigger_after: 2
+    clear_after: 15
+    severity: critical
+    notify_to:
+      whatsapp: [ "${WHATSAPP_SECURITY:-}" ]
