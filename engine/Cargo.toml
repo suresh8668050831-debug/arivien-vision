@@ -1,0 +1,46 @@
+[package]
+name = "arivien"
+version = "0.3.0"
+edition = "2021"
+description = "Arivien Vision alert engine: absence, restricted-zone and tray-check rules on top of Frigate"
+license = "LicenseRef-Proprietary"
+publish = false
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "arivien-engine"
+path = "src/main.rs"
+
+[[bin]]
+name = "arivien-simulate"
+path = "src/bin/simulate.rs"
+
+[dependencies]
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio", "query", "json"] }
+base64 = "0.22"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+chrono-tz = "0.10"
+clap = { version = "4", features = ["derive", "env"] }
+gpiocdev = "0.7"
+log = { version = "0.4", features = ["std"] }
+regex = "1"
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "multipart", "rustls-tls"] }
+rumqttc = { version = "0.24", default-features = false }
+rusqlite = { version = "0.32", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+serde_yaml = "0.9"
+serialport = { version = "4", default-features = false }
+subtle = "2"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "signal", "sync", "time"] }
+
+[dev-dependencies]
+http-body-util = "0.1"
+tempfile = "3"
+tower = { version = "0.5", features = ["util"] }
+
+[profile.release]
+lto = "thin"
+strip = true

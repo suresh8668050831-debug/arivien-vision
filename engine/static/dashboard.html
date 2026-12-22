@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arivien Vision · {{SITE}}</title>
+<style>
+  :root { --bg:#0e0f11; --panel:#17191c; --line:#2a2d31; --text:#e8e9ea; --dim:#8b9096;
+          --red:#ff3b30; --green:#30d158; --amber:#ffb020; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text);
+         font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  header { display:flex; align-items:center; gap:14px; padding:14px 18px;
+           border-bottom:1px solid var(--line); }
+  .brand { letter-spacing:.35em; font-weight:600; font-size:13px; }
+  .site { color:var(--dim); font-size:13px; }
+  header .spacer { flex:1; }
+  a.btn, button { background:#23262a; color:var(--text); border:1px solid var(--line);
+                  border-radius:8px; padding:8px 12px; font:inherit; font-size:13px;
+                  cursor:pointer; text-decoration:none; }
+  button:hover, a.btn:hover { background:#2c3035; }
+  main { max-width:1100px; margin:0 auto; padding:18px; display:grid; gap:18px; }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:16px; }
+  h2 { margin:0 0 12px; font-size:12px; letter-spacing:.15em; text-transform:uppercase; color:var(--dim); font-weight:600; }
+  .top { display:grid; grid-template-columns:140px 1fr; gap:18px; }
+  .tower { display:flex; flex-direction:column; align-items:center; gap:8px; }
+  .lamp { width:56px; height:56px; border-radius:50%; background:#2a2d31; transition:.2s; }
+  .lamp.red.on { background:var(--red); box-shadow:0 0 28px var(--red); }
+  .lamp.green.on { background:var(--green); box-shadow:0 0 24px var(--green); }
+  .buzz { font-size:12px; color:var(--dim); }
+  .buzz.on { color:var(--amber); font-weight:600; }
+  .alert { display:flex; gap:12px; align-items:center; padding:12px; border-radius:10px;
+           background:rgba(255,59,48,.1); border:1px solid rgba(255,59,48,.35); margin-bottom:8px; }
+  .alert.acked { background:rgba(255,176,32,.08); border-color:rgba(255,176,32,.3); }
+  .alert .body { flex:1; }
+  .alert .title { font-weight:600; }
+  .muted { color:var(--dim); font-size:13px; }
+  .allclear { color:var(--green); font-weight:600; font-size:18px; padding:8px 0; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th, td { text-align:left; padding:8px 6px; border-bottom:1px solid var(--line); vertical-align:middle; }
+  th { color:var(--dim); font-weight:500; font-size:12px; }
+  .pill { display:inline-block; padding:2px 8px; border-radius:99px; font-size:12px; background:#23262a; }
+  .pill.alarm { background:var(--red); color:#fff; }
+  .pill.ok { background:rgba(48,209,88,.15); color:var(--green); }
+  .pill.pending { background:rgba(255,176,32,.15); color:var(--amber); }
+  .pill.off { color:var(--dim); }
+  .bar { height:4px; background:#23262a; border-radius:2px; margin-top:4px; width:120px; }
+  .bar > div { height:100%; background:var(--amber); border-radius:2px; }
+  .conn { font-size:12px; }
+  .warnbar { display:none; background:rgba(255,176,32,.12); border-bottom:1px solid rgba(255,176,32,.35);
+             color:var(--amber); font-size:13px; padding:8px 18px; text-align:center; }
+  .lanes { display:flex; flex-wrap:wrap; gap:10px; }
+  .lane { display:flex; align-items:center; gap:8px; padding:8px 10px; border:1px solid var(--line); border-radius:10px; }
+  .lane .dot { width:16px; height:16px; border-radius:50%; background:#2a2d31; }
+  .lane .dot.red.on { background:var(--red); box-shadow:0 0 10px var(--red); }
+  .lane .dot.green.on { background:var(--green); }
+  .lane button { padding:3px 8px; font-size:12px; }
+  .h2row { display:flex; align-items:center; gap:10px; margin-bottom:12px; }
+  .h2row h2 { margin:0; flex:1; }
+  @media (max-width:640px) { .top { grid-template-columns:1fr; } .hide-sm { display:none; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">ARIVIEN</div>
+  <div class="site">{{SITE}}</div>
+  <div class="spacer"></div>
+  <span class="conn muted" id="conn">connecting…</span>
+  <a class="btn" id="frigate" href="{{FRIGATE_URL}}" target="_blank" rel="noopener">Cameras &amp; zones ↗</a>
+</header>
+<div class="warnbar" id="nologin">No password is set: anyone on this network can open this page and silence alarms.
+  Set DASHBOARD_PASSWORD in .env and restart.</div>
+<div class="warnbar" id="waiting"></div>
+<main>
+  <section class="top">
+    <div class="tower">
+      <div class="lamp red" id="lamp-red"></div>
+      <div class="lamp green" id="lamp-green"></div>
+      <div class="buzz" id="buzz">buzzer off</div>
+      <button onclick="post('/api/tower/test')">Test tower</button>
+    </div>
+    <div>
+      <h2>Active alerts</h2>
+      <div id="active"></div>
+    </div>
+  </section>
+  <section id="lanes-section" style="display:none">
+    <h2>Lanes, bays &amp; rooms</h2>
+    <div class="lanes" id="lanes"></div>
+  </section>
+  <section>
+    <h2>Rules</h2>
+    <table>
+      <thead><tr><th>Rule</th><th class="hide-sm">Type</th><th>Live value</th><th>State</th></tr></thead>
+      <tbody id="rules"></tbody>
+    </table>
+  </section>
+  <section>
+    <div class="h2row"><h2>Recent alerts</h2><a class="btn" id="csv" href="/api/alerts.csv" download>Download log (CSV)</a></div>
+    <table>
+      <thead><tr><th>Started</th><th>Rule</th><th class="hide-sm">Message</th><th>Duration</th></tr></thead>
+      <tbody id="history"></tbody>
+    </table>
+  </section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const time = ts => new Date(ts * 1000).toLocaleTimeString([], {hour:"2-digit", minute:"2-digit", second:"2-digit"});
+const dur = s => s < 60 ? `${Math.round(s)}s` : s < 3600 ? `${Math.floor(s/60)}m ${Math.round(s%60)}s` : `${Math.floor(s/3600)}h ${Math.floor(s%3600/60)}m`;
+if (!$("frigate").getAttribute("href")) $("frigate").style.display = "none";
+
+// Lane Test buttons: the tower name travels in a data attribute, never inside
+// script text, so no name from the config can turn into code.
+document.addEventListener("click", ev => {
+  const b = ev.target.closest("button[data-tower]");
+  if (b) post(`/api/tower/test?name=${encodeURIComponent(b.dataset.tower)}`);
+});
+
+async function post(url) {
+  const r = await fetch(url, {method:"POST", headers:{"X-Arivien-Action":"1"}});
+  if (!r.ok) alert(`Action failed (${r.status})`);
+  refresh();
+}
+
+function ruleState(r) {
+  if (!r.in_schedule) return `<span class="pill off">off schedule</span>`;
+  if (r.active) {
+    let s = `<span class="pill alarm">ALERT</span>`;
+    if (r.pending_seconds != null) s += `<div class="muted">clearing ${Math.round(r.pending_seconds)}/${r.clear_after}s</div>`;
+    return s;
+  }
+  if (r.pending_seconds != null) {
+    const pct = Math.min(100, 100 * r.pending_seconds / r.trigger_after);
+    return `<span class="pill pending">${dur(r.pending_seconds)} / ${dur(r.trigger_after)}</span><div class="bar"><div style="width:${pct}%"></div></div>`;
+  }
+  if (r.value == null) return `<span class="pill off">waiting for data</span>`;
+  return `<span class="pill ok">OK</span>`;
+}
+
+async function refresh() {
+  let s;
+  try {
+    s = await (await fetch("/api/status")).json();
+  } catch (e) { $("conn").textContent = "engine unreachable"; return; }
+  $("nologin").style.display = s.login === false ? "block" : "none";
+  $("waiting").style.display = s.notify_waiting ? "block" : "none";
+  $("waiting").textContent = s.notify_waiting
+    ? `${s.notify_waiting} phone message(s) waiting to send: the internet or the message service is down. They will go out when it is back.`
+    : "";
+  $("conn").textContent = s.last_message_age == null ? "no data from Frigate yet"
+                         : `last update ${dur(s.last_message_age)} ago`;
+
+  $("lamp-red").classList.toggle("on", s.tower.red);
+  $("lamp-green").classList.toggle("on", s.tower.green);
+  $("buzz").classList.toggle("on", s.tower.buzzer);
+  $("buzz").textContent = s.tower.buzzer ? "BUZZER ON" : "buzzer off";
+
+  const extra = Object.entries(s.towers || {}).filter(([n]) => n !== "default");
+  $("lanes-section").style.display = extra.length ? "" : "none";
+  $("lanes").innerHTML = extra.map(([n, t]) => `<div class="lane">
+      <span class="dot red ${t.red ? "on" : ""}"></span><span class="dot green ${t.green ? "on" : ""}"></span>
+      <b>${esc(n)}</b>${t.buzzer ? ` <span class="buzz on">BUZZER</span>` : ""}
+      <button data-tower="${esc(n)}">Test</button></div>`).join("");
+
+  $("active").innerHTML = s.active.length === 0
+    ? `<div class="allclear">All clear</div><div class="muted">${s.rules.length} rules watching</div>`
+    : (s.active.length > 1 ? `<div style="text-align:right;margin-bottom:8px"><button onclick="post('/api/ack')">Acknowledge all</button></div>` : "") +
+      s.active.map(a => `
+        <div class="alert ${a.acked_at ? "acked" : ""}">
+          <div class="body">
+            <div class="title">${esc(a.rule_name)}</div>
+            <div>${esc(a.message)}</div>
+            <div class="muted">since ${time(a.started_at)} · ${dur(s.now - a.started_at)}${a.camera ? " · " + esc(a.camera) : ""}${a.acked_at ? " · acknowledged" : ""}</div>
+          </div>
+          ${a.acked_at || a.id == null ? "" : `<button onclick="post('/api/alerts/${a.id}/ack')">Acknowledge</button>`}
+        </div>`).join("");
+
+  $("rules").innerHTML = s.rules.map(r => `
+    <tr>
+      <td><div>${esc(r.name)}</div><div class="muted">${esc(r.camera || "")}</div></td>
+      <td class="hide-sm muted">${esc(r.type.replace("_", " "))}</td>
+      <td>${r.value == null ? "<span class='muted'>–</span>" : esc(r.value)}${r.value_age != null ? `<div class="muted">${dur(r.value_age)} ago</div>` : ""}</td>
+      <td>${ruleState(r)}</td>
+    </tr>`).join("");
+
+  const hist = await (await fetch("/api/alerts?limit=30")).json();
+  $("history").innerHTML = hist.length === 0 ? `<tr><td colspan="4" class="muted">No alerts yet</td></tr>` :
+    hist.map(a => `
+    <tr>
+      <td>${new Date(a.started_at*1000).toLocaleString([], {month:"short", day:"numeric", hour:"2-digit", minute:"2-digit"})}</td>
+      <td>${esc(a.rule_name)}</td>
+      <td class="hide-sm muted">${esc(a.message)}</td>
+      <td>${a.ended_at ? dur(a.ended_at - a.started_at) : `<span class="pill alarm">active</span>`}</td>
+    </tr>`).join("");
+}
+refresh();
+setInterval(refresh, 2000);
+</script>
+</body>
+</html>
